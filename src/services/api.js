@@ -1,7 +1,6 @@
-// Dirección base de la API de prácticas
+
 const API_URL = 'https://rubrika.mx/api/v1'
 
-// Envía correo y licencia, y regresa la respuesta de la API
 export async function obtenerToken(correo, licencia) {
   const respuesta = await fetch(`${API_URL}/auth/token`, {
     method: 'POST',
@@ -17,7 +16,6 @@ export async function obtenerToken(correo, licencia) {
 
   const datos = await respuesta.json()
 
-  // Si la API responde con error (401, 422, etc.), avisamos
   if (!respuesta.ok) {
     throw new Error(datos.error || 'No se pudo obtener el token')
   }
@@ -25,15 +23,12 @@ export async function obtenerToken(correo, licencia) {
   return datos
 }
 
-// Consulta los datos del alumno dueño del token
 export async function obtenerPerfil() {
-  // 1. Leer el token que guardamos en el Entregable 2
   const token = localStorage.getItem('token')
   if (!token) {
     throw new Error('No hay token guardado. Inicia sesión primero.')
   }
 
-  // 2. Pedir el perfil enviando el token en el header Authorization
   const respuesta = await fetch(`${API_URL}/me`, {
     method: 'GET',
     headers: {
@@ -45,13 +40,11 @@ export async function obtenerPerfil() {
 
   const datos = await respuesta.json()
 
-  // 3. Si el token no sirve o expiró, lo borramos
   if (respuesta.status === 401) {
     localStorage.removeItem('token')
     throw new Error('Tu token no es válido o ya expiró. Vuelve a iniciar sesión.')
   }
 
-  // 4. Cualquier otro error
   if (!respuesta.ok) {
     throw new Error(datos.error || 'No se pudo consultar el perfil')
   }
@@ -59,8 +52,6 @@ export async function obtenerPerfil() {
   return datos
 }
 
-// Hace una petición a la API usando el token guardado.
-// La usaremos para /items en este entregable y en el siguiente.
 async function peticionConToken(ruta, opciones = {}) {
   const token = localStorage.getItem('token')
   if (!token) {
@@ -76,26 +67,25 @@ async function peticionConToken(ruta, opciones = {}) {
     }
   })
 
-  // Token inválido o expirado
   if (respuesta.status === 401) {
     localStorage.removeItem('token')
     throw new Error('Tu token no es válido o ya expiró. Vuelve a iniciar sesión.')
   }
 
-  // 204 = respuesta sin contenido (la veremos al eliminar en el Entregable 5)
   if (respuesta.status === 204) {
     return null
   }
 
   const datos = await respuesta.json()
   if (!respuesta.ok) {
-    throw new Error(datos.error || `Error ${respuesta.status}`)
+    const error = new Error(datos.error || `Error ${respuesta.status}`)
+    error.detalles = datos.details || {}
+    throw error
   }
 
   return datos
 }
 
-// Lista de items, con búsqueda y páginas de 5 en 5
 export async function obtenerItems(busqueda = '', pagina = 1) {
   const parametros = new URLSearchParams({
     page: pagina,
@@ -109,7 +99,26 @@ export async function obtenerItems(busqueda = '', pagina = 1) {
   return peticionConToken(`/items?${parametros}`)
 }
 
-// Un solo item por su id
 export async function obtenerItem(id) {
   return peticionConToken(`/items/${id}`)
+}
+
+export async function crearItem(datos) {
+  return peticionConToken('/items', {
+    method: 'POST',
+    body: JSON.stringify(datos)
+  })
+}
+
+export async function actualizarItem(id, datos) {
+  return peticionConToken(`/items/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(datos)
+  })
+}
+
+export async function eliminarItem(id) {
+  return peticionConToken(`/items/${id}`, {
+    method: 'DELETE'
+  })
 }
