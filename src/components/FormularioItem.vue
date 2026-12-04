@@ -1,6 +1,8 @@
 <script setup>
 import { ref } from 'vue'
 import { crearItem, actualizarItem } from '../services/api.js'
+import { enLinea } from '../services/conexion.js'
+import { guardarPendiente } from '../services/sincronizacion.js'
 
 const props = defineProps({
   item: { type: Object, default: null }
@@ -20,9 +22,16 @@ const error = ref('')
 const errores = ref({})
 
 async function guardar() {
-  guardando.value = true
   error.value = ''
   errores.value = {}
+
+  // Validación local: sin conexión la API no puede revisar los datos
+  if (!nombre.value.trim()) {
+    errores.value = { name: ['El nombre es obligatorio'] }
+    return
+  }
+
+  guardando.value = true
 
   const datos = {
     name: nombre.value,
@@ -32,12 +41,24 @@ async function guardar() {
   }
 
   try {
+    // Sin conexión: guardamos el cambio en IndexedDB
+    if (!enLinea.value) {
+      await guardarPendiente(
+        editando ? 'editar' : 'crear',
+        editando ? props.item.id : null,
+        datos
+      )
+      emit('guardado', 'Guardado sin conexión. Se enviará cuando vuelva Internet.')
+      return
+    }
+
+    // Con conexión: igual que en el Entregable 5
     if (editando) {
       await actualizarItem(props.item.id, datos)
     } else {
       await crearItem(datos)
     }
-    emit('guardado')
+    emit('guardado', editando ? 'Item actualizado.' : 'Item creado.')
   } catch (e) {
     error.value = e.message
     errores.value = e.detalles || {}
